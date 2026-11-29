@@ -14,7 +14,7 @@ export interface ModelSpec {
 }
 
 export const MODELS: readonly ModelSpec[] = [
-  { alias: "luna", provider: "openai", model: "gpt-5.6-luna", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.4, outputPerMillion: 2.4, responsesApi: true, fastTier: true },
+  { alias: "luna", provider: "openai", model: "gpt-6-luna", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.2, outputPerMillion: 1, responsesApi: true, fastTier: true },
   { alias: "gpt-5.4-nano", provider: "openai", model: "gpt-5.4-nano", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.2, outputPerMillion: 1.25, responsesApi: true },
   { alias: "gpt-5-nano", provider: "openai", model: "gpt-5-nano", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.05, outputPerMillion: 0.4, responsesApi: true },
   { alias: "cerebras-gemma", provider: "cerebras", model: "gemma-4-31b", endpoint: "https://api.cerebras.ai/v1/chat/completions", schemaMode: "strict", inputPerMillion: 2.15, outputPerMillion: 2.7 },

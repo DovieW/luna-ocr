@@ -10,7 +10,7 @@ An independent visual-assistant mode opens a small question dialog, captures a r
 
 ## Models
 
-OpenAI GPT-5.6 Luna Fast (default), GPT-5.4 Nano, GPT-5 Nano, Cerebras Gemma 4 31B, Baseten GLM-5.2 Fast and Inkling Small, Groq Qwen 3.6 27B, and Together Qwen 3.5 9B.
+OpenAI GPT-6 Luna Fast with reasoning disabled (default), GPT-5.4 Nano, GPT-5 Nano, Cerebras Gemma 4 31B, Baseten GLM-5.2 Fast and Inkling Small, Groq Qwen 3.6 27B, and Together Qwen 3.5 9B.
 
 ## Install
 

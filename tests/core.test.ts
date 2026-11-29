@@ -51,7 +51,7 @@ test("assistant history retains only five explicitly labeled responses", async (
 test("configuration defaults to luna and persists atomically", async () => { expect(await getConfiguredModel()).toBe("luna"); await setConfiguredModel("groq-qwen"); expect(await getConfiguredModel()).toBe("groq-qwen"); });
 
 describe("request adapters", () => {
-  test("Luna uses fast Responses and strict schema", () => { const request: any = buildRequest(modelByAlias("luna"), "data:image/png;base64,eA=="); expect(request.service_tier).toBe("fast"); expect(request.text.format.strict).toBe(true); });
+  test("Luna uses fast Responses and strict schema", () => { const request: any = buildRequest(modelByAlias("luna"), "data:image/png;base64,eA=="); expect(request.model).toBe("gpt-6-luna"); expect(request.service_tier).toBe("fast"); expect(request.reasoning).toEqual({ effort: "none" }); expect(request.text.format.strict).toBe(true); });
   test("custom assistant requests keep system instructions separate", () => {
     const request: any = buildRequest(modelByAlias("luna"), "data:image/png;base64,eA==", { systemPrompt: "system", userText: "question" });
     expect(request.input[0]).toEqual({ role: "system", content: "system" });
@@ -61,7 +61,19 @@ describe("request adapters", () => {
 });
 
 test("inference validates and computes cost", async () => {
-  const fetcher = (async () => new Response(JSON.stringify({ output_text: JSON.stringify({ kind: "text", content: "hello" }), usage: { input_tokens: 1000, output_tokens: 10 } }), { status: 200 })) as unknown as typeof fetch;
+  const fetcher = (async (url: URL, request: RequestInit) => {
+    expect(String(url)).toBe("https://api.openai.com/v1/responses");
+    expect(JSON.parse(String(request.body)).text.format.schema.required).toEqual(["kind", "content"]);
+    return Response.json({
+      status: "completed",
+      output: [{
+        type: "message",
+        role: "assistant",
+        content: [{ type: "output_text", text: JSON.stringify({ kind: "text", content: "hello" }) }],
+      }],
+      usage: { input_tokens: 1000, output_tokens: 10 },
+    });
+  }) as unknown as typeof fetch;
   const output = await infer(modelByAlias("gpt-5-nano"), new Uint8Array([1]), "image/png", fetcher);
   expect(output.result.content).toBe("hello");
   expect(output.cost).toBeCloseTo(0.000054);

@@ -1,6 +1,6 @@
 {
   "name": "luna-ocr",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Fast, structured screen OCR across eight cloud vision models",
   "private": true,
   "type": "module",
@@ -12,6 +12,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "openai": "7.65.0",
     "zod": "4.1.12"
   },
   "devDependencies": {

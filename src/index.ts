@@ -9,7 +9,7 @@ import { readUsage, recordUsage, renderUsage, summarizeUsage } from "./usage";
 import { appendHistory, clearHistory, formatHistory, readHistory } from "./history";
 import { ASK_SYSTEM_PROMPT } from "./schema";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const args = process.argv.slice(2);
 
 function option(name: string): string | undefined { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : undefined; }
