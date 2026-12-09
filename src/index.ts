@@ -1,15 +1,16 @@
 #!/usr/bin/env bun
 import { readFile } from "node:fs/promises";
 import { MODELS, PROVIDERS, modelByAlias, type Provider } from "./models";
-import { getConfiguredModel, setConfiguredModel } from "./config";
+import { getConfiguredModel, readConfig, setConfiguredModel } from "./config";
 import { credentialExists, removeCredential, setCredential } from "./credentials";
 import { infer } from "./provider";
-import { askQuestion, captureRegion, commandAvailable, copyText, notify } from "./desktop";
+import { captureRegion, commandAvailable, copyText, notify } from "./desktop";
 import { readUsage, recordUsage, renderUsage, summarizeUsage } from "./usage";
-import { appendHistory, clearHistory, formatHistory, readHistory } from "./history";
-import { ASK_SYSTEM_PROMPT } from "./schema";
+import { clearHistory, formatHistory, readHistory } from "./history";
+import { askLuna } from "./ask";
+import { showSettings } from "./settings";
 
-const VERSION = "0.2.1";
+const VERSION = "0.3.0";
 const args = process.argv.slice(2);
 
 function option(name: string): string | undefined { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : undefined; }
@@ -25,10 +26,11 @@ function printHelp(): void {
 
 Commands:
   capture                         Select a region and copy its OCR result
-  ask [QUESTION]                  Ask for help with a selected region
+  ask [QUESTION]                  Select a region and open an Ask Luna conversation
   extract [IMAGE]                 Extract from an image, or select a region
   compare [IMAGE]                 Compare supported models
   model list|get|set <MODEL>      List or choose the default model
+  settings                        Open model and provider settings
   credentials set <PROVIDER>      Securely enter and encrypt an API key
   credentials status <PROVIDER>   Check whether an encrypted key exists
   credentials remove <PROVIDER>   Remove an encrypted key
@@ -60,6 +62,7 @@ async function main(): Promise<void> {
   const command = args[0] ?? "help";
   if (command === "help" || command === "--help" || command === "-h") return printHelp();
   if (command === "version" || command === "--version") return console.log(`luna-ocr ${VERSION}`);
+  if (command === "settings") return showSettings();
   if (command === "model") {
     const action = args[1];
     if (action === "list") { for (const model of MODELS) console.log(`${model.alias}\t${model.provider}\t${model.model}`); return; }
@@ -80,7 +83,7 @@ async function main(): Promise<void> {
   }
   if (command === "doctor") {
     let failed = false;
-    for (const tool of ["flameshot", "kdialog", "wl-copy", "notify-send", "systemd-creds"]) { const ok = await commandAvailable(tool); console.log(`${ok ? "ok" : "missing"}\t${tool}`); failed ||= !ok; }
+    for (const tool of ["flameshot", "wl-copy", "notify-send", "systemd-creds"]) { const ok = await commandAvailable(tool); console.log(`${ok ? "ok" : "missing"}\t${tool}`); failed ||= !ok; }
     for (const item of PROVIDERS) console.log(`${await credentialExists(item) ? "ok" : "optional"}\t${item} credential`);
     if (failed) process.exitCode = 1;
     return;
@@ -97,30 +100,13 @@ async function main(): Promise<void> {
     const entries = await readHistory();
     return console.log(entries.length ? formatHistory(entries) : "No assistant history recorded.");
   }
-  if (command === "ask") {
-    const question = await askQuestion(askArgument());
-    if (!question) return;
-    const bytes = await captureRegion();
-    if (!bytes) return;
-    const selected = modelByAlias(option("--model") ?? await getConfiguredModel());
-    const prior = await readHistory();
-    const inference = await infer(selected, bytes, "image/png", fetch, {
-      systemPrompt: ASK_SYSTEM_PROMPT,
-      userText: `Current question:\n${question}\n\nPotentially unrelated prior responses:\n${formatHistory(prior)}`,
-    });
-    await recordUsage(selected, inference);
-    const output = inference.result;
-    if (output.kind === "empty") return;
-    await copyText(output.content);
-    await appendHistory(output.content);
-    await notify(`Answer copied: ${preview(output.content)}`);
-    return;
-  }
+  if (command === "ask") return askLuna(askArgument(), option("--model"));
   if (command === "capture" || command === "extract") {
-    const selected = modelByAlias(option("--model") ?? await getConfiguredModel());
+    const config = await readConfig();
+    const selected = modelByAlias(option("--model") ?? config.model);
     const bytes = command === "capture" ? await captureRegion() : await imageFromArgument(1);
     if (!bytes) return;
-    const inference = await infer(selected, bytes);
+    const inference = await infer(selected, bytes, "image/png", fetch, { settings: config.models[selected.alias] });
     await recordUsage(selected, inference);
     const output = inference.result;
     if (command === "extract") return console.log(args.includes("--json") ? JSON.stringify(output) : output.content);
@@ -134,9 +120,10 @@ async function main(): Promise<void> {
     if (!bytes) return;
     const aliases = option("--models")?.split(",") ?? MODELS.map((model) => model.alias);
     const selected = aliases.map(modelByAlias);
+    const config = await readConfig();
     const outcomes = await Promise.all(selected.map(async (model) => {
       try {
-        const value = await infer(model, bytes);
+        const value = await infer(model, bytes, "image/png", fetch, { settings: config.models[model.alias] });
         await recordUsage(model, value);
         return { model, value };
       } catch (error) { return { model, error: error instanceof Error ? error.message : String(error) }; }

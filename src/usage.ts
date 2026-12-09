@@ -11,6 +11,7 @@ export interface UsageEntry {
   outputTokens?: number;
   cost?: number;
   elapsedMs: number;
+  webSearchCalls?: number;
 }
 
 export interface UsageSummary {
@@ -33,7 +34,7 @@ export async function recordUsage(model: ModelSpec, value: InferenceResult): Pro
   const entry: UsageEntry = {
     timestamp: new Date().toISOString(), alias: model.alias, provider: model.provider,
     inputTokens: value.inputTokens, outputTokens: value.outputTokens,
-    cost: value.cost, elapsedMs: value.elapsedMs,
+    cost: value.cost, elapsedMs: value.elapsedMs, webSearchCalls: value.webSearchCalls,
   };
   await appendFile(path, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
 }

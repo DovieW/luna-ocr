@@ -53,5 +53,14 @@ export async function readApiKey(provider: Provider): Promise<string> {
   if (direct) return direct.trim();
   const file = process.env[`${envName}_FILE`];
   if (file) return (await Bun.file(file).text()).trim();
+  if (await credentialExists(provider)) {
+    const child = Bun.spawn([
+      "systemd-creds", "decrypt", "--user", `--name=${credentialName(provider)}`,
+      credentialPath(provider), "-",
+    ], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+    const key = (await new Response(child.stdout).text()).trim();
+    if (await child.exited === 0 && key) return key;
+    throw new Error(`Could not read the saved ${provider} credential.`);
+  }
   throw new Error(`Missing ${envName}; run luna-ocr credentials set ${provider}`);
 }

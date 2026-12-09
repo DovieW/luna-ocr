@@ -1,5 +1,13 @@
 export type Provider = "openai" | "cerebras" | "baseten" | "groq" | "together";
 export type SchemaMode = "strict" | "json";
+export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+export type ReasoningChoice = ReasoningEffort | "default";
+export type ServiceTier = "default" | "fast" | "flex";
+
+export interface ModelSettings {
+  reasoning?: ReasoningChoice;
+  serviceTier?: ServiceTier;
+}
 
 export interface ModelSpec {
   alias: string;
@@ -10,18 +18,20 @@ export interface ModelSpec {
   inputPerMillion: number;
   outputPerMillion: number;
   responsesApi?: boolean;
-  fastTier?: boolean;
+  webSearch?: boolean;
+  reasoningChoices: readonly [ReasoningChoice, ...ReasoningChoice[]];
+  serviceTiers?: readonly [ServiceTier, ...ServiceTier[]];
 }
 
 export const MODELS: readonly ModelSpec[] = [
-  { alias: "luna", provider: "openai", model: "gpt-6-luna", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.2, outputPerMillion: 1, responsesApi: true, fastTier: true },
-  { alias: "gpt-5.4-nano", provider: "openai", model: "gpt-5.4-nano", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.2, outputPerMillion: 1.25, responsesApi: true },
-  { alias: "gpt-5-nano", provider: "openai", model: "gpt-5-nano", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.05, outputPerMillion: 0.4, responsesApi: true },
-  { alias: "cerebras-gemma", provider: "cerebras", model: "gemma-4-31b", endpoint: "https://api.cerebras.ai/v1/chat/completions", schemaMode: "strict", inputPerMillion: 2.15, outputPerMillion: 2.7 },
-  { alias: "baseten-glm-fast", provider: "baseten", model: "zai-org/GLM-5.2-Fast", endpoint: "https://inference.baseten.co/v1/chat/completions", schemaMode: "strict", inputPerMillion: 2.1, outputPerMillion: 6.6 },
-  { alias: "baseten-inkling-small", provider: "baseten", model: "thinkingmachines/inkling-small", endpoint: "https://inference.baseten.co/v1/chat/completions", schemaMode: "strict", inputPerMillion: 0.5, outputPerMillion: 1.2 },
-  { alias: "groq-qwen", provider: "groq", model: "qwen/qwen3.6-27b", endpoint: "https://api.groq.com/openai/v1/chat/completions", schemaMode: "json", inputPerMillion: 0.6, outputPerMillion: 3 },
-  { alias: "together-qwen", provider: "together", model: "Qwen/Qwen3.5-9B", endpoint: "https://api.together.xyz/v1/chat/completions", schemaMode: "strict", inputPerMillion: 0.1, outputPerMillion: 0.15 },
+  { alias: "luna", provider: "openai", model: "gpt-6-luna", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.2, outputPerMillion: 1, responsesApi: true, webSearch: true, reasoningChoices: ["none", "low", "medium", "high", "xhigh", "max"], serviceTiers: ["fast", "default", "flex"] },
+  { alias: "gpt-5.4-nano", provider: "openai", model: "gpt-5.4-nano", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.2, outputPerMillion: 1.25, responsesApi: true, webSearch: true, reasoningChoices: ["none", "low", "medium", "high", "xhigh"] },
+  { alias: "gpt-5-nano", provider: "openai", model: "gpt-5-nano", endpoint: "https://api.openai.com/v1/responses", schemaMode: "strict", inputPerMillion: 0.05, outputPerMillion: 0.4, responsesApi: true, reasoningChoices: ["minimal", "low", "medium", "high"] },
+  { alias: "cerebras-gemma", provider: "cerebras", model: "gemma-4-31b", endpoint: "https://api.cerebras.ai/v1/chat/completions", schemaMode: "strict", inputPerMillion: 2.15, outputPerMillion: 2.7, reasoningChoices: ["none", "low"] },
+  { alias: "baseten-glm-fast", provider: "baseten", model: "zai-org/GLM-5.2-Fast", endpoint: "https://inference.baseten.co/v1/chat/completions", schemaMode: "strict", inputPerMillion: 2.1, outputPerMillion: 6.6, reasoningChoices: ["none", "default"] },
+  { alias: "baseten-inkling-small", provider: "baseten", model: "thinkingmachines/inkling-small", endpoint: "https://inference.baseten.co/v1/chat/completions", schemaMode: "strict", inputPerMillion: 0.5, outputPerMillion: 1.2, reasoningChoices: ["none", "medium"] },
+  { alias: "groq-qwen", provider: "groq", model: "qwen/qwen3.6-27b", endpoint: "https://api.groq.com/openai/v1/chat/completions", schemaMode: "json", inputPerMillion: 0.6, outputPerMillion: 3, reasoningChoices: ["none", "default"] },
+  { alias: "together-qwen", provider: "together", model: "Qwen/Qwen3.5-9B", endpoint: "https://api.together.xyz/v1/chat/completions", schemaMode: "strict", inputPerMillion: 0.1, outputPerMillion: 0.15, reasoningChoices: ["none", "default"] },
 ] as const;
 
 export function modelByAlias(alias: string): ModelSpec {
@@ -31,3 +41,16 @@ export function modelByAlias(alias: string): ModelSpec {
 }
 
 export const PROVIDERS = [...new Set(MODELS.map((model) => model.provider))] as Provider[];
+
+// The first supported choice is Luna OCR's built-in default for that model.
+export function resolveModelSettings(model: ModelSpec, settings?: ModelSettings): {
+  reasoning: ReasoningChoice;
+  serviceTier?: ServiceTier;
+} {
+  return {
+    reasoning: settings?.reasoning && model.reasoningChoices.includes(settings.reasoning)
+      ? settings.reasoning : model.reasoningChoices[0],
+    serviceTier: settings?.serviceTier && model.serviceTiers?.includes(settings.serviceTier)
+      ? settings.serviceTier : model.serviceTiers?.[0],
+  };
+}
